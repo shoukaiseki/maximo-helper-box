@@ -54,14 +54,26 @@ export function startWebServer(options = {}) {
     console.log(`[Web] 按 Ctrl+C 停止`);
   });
   
-  // 优雅关闭
-  process.on('SIGINT', () => {
+  // 关闭: 先优雅 server.close(), 浏览器 keep-alive 不断开时提示用户关闭页面
+  let closing = false;
+  function shutdown() {
+    if (closing) return;
+    closing = true;
     console.log('\n[Web] 正在关闭服务...');
+    // 5 秒后仍未退出, 说明浏览器 keep-alive 连接没断开, 提示用户关闭页面
+    const timeoutTimer = setTimeout(() => {
+      console.log('[Web] 仍有浏览器连接未断开, 请关闭浏览器页面后再按 Ctrl+C 退出');
+      closing = false;
+    }, 5000);
+    timeoutTimer.unref();
     server.close(() => {
+      clearTimeout(timeoutTimer);
       console.log('[Web] 服务已关闭');
       process.exit(0);
     });
-  });
+  }
+  process.on('SIGINT', shutdown);
+  process.on('SIGTERM', shutdown);
   
   return server;
 }

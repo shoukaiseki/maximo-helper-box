@@ -59,7 +59,8 @@ sks-maximo import-presentation LIBRARY_EN.xml -e prod_en
 | `sks-maximo import-appinfo-v1 <fileName>` | 导入应用信息配置（旧版接口） |
 | `sks-maximo import-presentation <fileName>` | 导入应用 XML 配置 |
 | `sks-maximo import-script <fileName>` | 导入自动化脚本 |
-| `sks-maximo import-domain <fileName>` | 导入域配置 |
+| `sks-maximo import-domain <fileName>` | 导入域配置（旧接口 `SKS.AUTOSCRIPT.OBJECTS`） |
+| `sks-maximo import-domain-v2 <fileName>` | 导入域配置（新模式 `SKS_MIGRATEAPI_DOMAIN`） |
 | `sks-maximo import-maxintobject <fileName>` | 导入对象结构（Integration Object）配置 |
 | `sks-maximo import-autokey <fileName>` | 导入自动编码（AutoKey）配置 |
 
@@ -227,7 +228,8 @@ fileUtils.readFileContent('test.txt');
 | importMaxMl | 导入多语言配置（统一走 `SKS_MIGRATEAPI_CONFIGUR` + `_onlyFunctions=ml*`，type 支持 maxapps/maxlabels/maxmodules/maxmenu/sigoption/maxobjectcfg/maxattributecfg） |
 | importMaxCondition | 导入条件表达式（新模式 `SKS_MIGRATEAPI_CONDITION`，支持 `{conditionList}` / 裸数组） |
 | importMaxPresentation | 导入应用 XML 配置 |
-| importMaxDomain | 导入域配置 |
+| importMaxDomain | 导入域配置（旧接口 `SKS.AUTOSCRIPT.OBJECTS`） |
+| importMaxDomainV2 | 导入域配置（新模式 `SKS_MIGRATEAPI_DOMAIN`，支持 `{domainList}` / 裸数组 / 单域对象；默认仅 `_action`/`_langcode`，其它参数走 `urlParams`） |
 | importMaxAutoKey | 导入 AutoKey 配置 |
 | importMaxScript | 导入自动化脚本（自动保存历史记录） |
 | importMaxAppInfo | 导入应用信息配置（新接口，返回与接口一致的响应对象） |

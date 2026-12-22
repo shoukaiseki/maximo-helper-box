@@ -169,15 +169,24 @@ async function executeTasks(run, res) {
  * 执行单个任务
  */
 async function executeTask(task, run, res, taskIndex) {
-  const { importType, path: taskPath, extFilter, recursive, logname, options = {}, urlParams = {} } = task;
+  const { importType, path: taskPath, sourceMode, extFilter, recursive, logname, options = {}, urlParams = {} } = task;
   
   const typeConfig = IMPORT_TYPE_MAP[importType];
   if (!typeConfig) {
     throw new Error(`不支持的导入类型: ${importType}`);
   }
   
-  // 扫描文件
-  const files = scanFiles(taskPath, extFilter || typeConfig.ext, recursive);
+  // 扫描文件(目录模式)或直接用单个文件
+  let files;
+  if (sourceMode === 'file') {
+    if (!taskPath) throw new Error('未指定文件路径');
+    if (!fs.existsSync(taskPath) || !fs.statSync(taskPath).isFile()) {
+      throw new Error('文件不存在或不是有效文件: ' + taskPath);
+    }
+    files = [{ path: taskPath }];
+  } else {
+    files = scanFiles(taskPath, extFilter || typeConfig.ext, recursive);
+  }
   
   // 通知前端该任务的文件总数
   sendEvent(res, 'taskScan', { index: taskIndex, totalFiles: files.length });

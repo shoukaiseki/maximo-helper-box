@@ -179,6 +179,9 @@ function createService() {
     logger.info('[Request] URL:', config.url);
     logger.info('[Request] Method:', config.method);
 
+    // 动态覆盖 baseURL, 避免 axios 实例缓存了旧环境的地址(切换环境后必须实时用最新 config)
+    config.baseURL = globalConfig.baseUrl;
+
     // 是否需要设置 token
     if (!config.noAuth) {
       if (config.authType == 'apiKey') {

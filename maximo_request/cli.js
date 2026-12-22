@@ -5,7 +5,7 @@ import path from 'path';
 import { fileURLToPath, URL } from 'url';
 import { checkAndCreateConfig, getConfigDir, loadConfig } from './nodeutils/config.js';
 import { loadImportConfig, getImportConfigItem } from './nodeutils/importConfig.js';
-import { callMaxScript, importMaxObject, importMaxObjectV1, importMaxMessage, importMaxWorkflow, importMaxSecurGroup, importMaxMl, importMaxCondition, ML_IMPORT_TYPES, importMaxPresentation, importMaxDomain, importMaxAutoKey, importMaxScript, importMaxAppInfo, importMaxAppInfoV1, importMaxIntObject } from './nodeutils/maximoTools.js';
+import { callMaxScript, importMaxObject, importMaxObjectV1, importMaxMessage, importMaxWorkflow, importMaxSecurGroup, importMaxMl, importMaxCondition, ML_IMPORT_TYPES, importMaxPresentation, importMaxDomain, importMaxDomainV2, importMaxAutoKey, importMaxScript, importMaxAppInfo, importMaxAppInfoV1, importMaxIntObject } from './nodeutils/maximoTools.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = new URL('.', import.meta.url).pathname;
@@ -85,7 +85,7 @@ function printImportResult(result, unit) {
 
 
 // 兼容位置参数写法：sks-maximo import-xxx <fileName> <env>
-const importCommands = ['import-object', 'import-object-v2', 'import-message', 'import-workflow', 'import-securgroup', 'import-condition', 'import-ml-maxapps', 'import-ml-maxlabels', 'import-ml-maxmodules', 'import-ml-maxmenu', 'import-ml-sigoption', 'import-ml-maxobjectcfg', 'import-ml-maxattributecfg', 'import-appinfo', 'import-appinfo-v1', 'import-presentation', 'import-script', 'import-domain', 'import-maxintobject', 'import-autokey'];
+const importCommands = ['import-object', 'import-object-v2', 'import-message', 'import-workflow', 'import-securgroup', 'import-condition', 'import-ml-maxapps', 'import-ml-maxlabels', 'import-ml-maxmodules', 'import-ml-maxmenu', 'import-ml-sigoption', 'import-ml-maxobjectcfg', 'import-ml-maxattributecfg', 'import-appinfo', 'import-appinfo-v1', 'import-presentation', 'import-script', 'import-domain', 'import-domain-v2', 'import-maxintobject', 'import-autokey'];
 if (!envSpecified && importCommands.includes(cmd)) {
   const positionalEnv = filteredArgs[2];
   if (positionalEnv && !positionalEnv.startsWith('-')) {
@@ -112,7 +112,8 @@ if (!cmd && !webMode || ['-h', '--help', '-?', '--version', '-v'].includes(cmd))
   console.log('  sks-maximo import-appinfo-v1 <fileName> # 导入应用信息配置(旧版接口)');
   console.log('  sks-maximo import-presentation <fileName> # 导入应用XML配置');
   console.log('  sks-maximo import-script <fileName>    # 导入自动化脚本');
-  console.log('  sks-maximo import-domain <fileName>    # 导入域配置');
+  console.log('  sks-maximo import-domain <fileName>    # 导入域配置(SKS.AUTOSCRIPT.OBJECTS)');
+  console.log('  sks-maximo import-domain-v2 <fileName> # 导入域配置(新模式 SKS_MIGRATEAPI_DOMAIN)');
   console.log('  sks-maximo import-maxintobject <fileName> # 导入对象结构(Integration Object)配置');
   console.log('  sks-maximo import-autokey <fileName>   # 导入自动编码(AutoKey)配置');
   console.log('  sks-maximo import-params [命令/方法名]    # 查看导入接口参数说明');
@@ -136,7 +137,8 @@ if (!cmd && !webMode || ['-h', '--help', '-?', '--version', '-v'].includes(cmd))
   console.log('  import-appinfo-v1       # 导入应用信息配置(旧版接口 importMaxAppInfoV1)');
   console.log('  import-presentation     # 导入应用XML配置');
   console.log('  import-script           # 导入自动化脚本');
-  console.log('  import-domain           # 导入域配置');
+  console.log('  import-domain           # 导入域配置(SKS.AUTOSCRIPT.OBJECTS)');
+  console.log('  import-domain-v2        # 导入域配置(新模式 SKS_MIGRATEAPI_DOMAIN)');
   console.log('  import-maxintobject     # 导入对象结构(Integration Object)配置');
   console.log('  import-autokey          # 导入自动编码(AutoKey)配置');
   console.log('  import-params           # 查看导入接口参数说明');
@@ -663,6 +665,40 @@ if (!cmd && !webMode || ['-h', '--help', '-?', '--version', '-v'].includes(cmd))
         console.log('导入成功');
       } else {
         console.error('导入失败');
+        process.exit(1);
+      }
+    } catch (error) {
+      console.error('导入出错:', error.message);
+      process.exit(1);
+    }
+  })();
+} else if (cmd === 'import-domain-v2') {
+  const fileName = filteredArgs[1];
+  if (!fileName) {
+    console.error('错误: 请指定域 JSON 文件路径');
+    console.log('用法: sks-maximo import-domain-v2 <fileName> [-e env] [-l logname] [--params \'{"_allLangcode":true}\']');
+    process.exit(1);
+  }
+  let logname = null;
+  for (let i = 2; i < filteredArgs.length; i++) {
+    if (filteredArgs[i] === '--logname' || filteredArgs[i] === '-l') {
+      logname = filteredArgs[i + 1];
+      i++;
+    }
+  }
+  loadConfig(globalEnv);
+  (async () => {
+    try {
+      const result = await importMaxDomainV2({ fileName, logname: logname || fileName, urlParams });
+      if (result && result.status !== 'error') {
+        console.log(result.message || '导入成功');
+        printImportResult(result, '个域');
+        const rows = (result.data && result.data.results) || [];
+        rows.filter(r => r && r._status && r._status !== 'success').forEach(r => {
+          console.error(`  - ${r['sks:ref'] || ''}: ${r._message || '失败'}`);
+        });
+      } else {
+        console.error(result && result.message ? `导入失败: ${result.message}` : '导入失败');
         process.exit(1);
       }
     } catch (error) {

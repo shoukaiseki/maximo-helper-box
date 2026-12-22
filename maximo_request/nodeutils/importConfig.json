@@ -156,6 +156,17 @@
       { "name": "_debug", "type": "boolean", "default": false, "htmlType": "boolSelect", "description": "返回 debugMsg 调试信息" }
     ]
   },
+  "importMaxDomainV2": {
+    "command": "import-domain-v2",
+    "title": "域导入（新模式）",
+    "interface": "SKS_MIGRATEAPI_DOMAIN",
+    "remark": "remarks/importMaxDomainV2.md",
+    "params": [
+      { "name": "_action", "type": "string", "default": "import", "htmlType": "select", "htmlTypeOptions": [ { "dictValue": "import", "dictLabel": "导入" } ], "description": "接口功能分发，固定为 import" },
+      { "name": "_allLangcode", "type": "boolean", "default": false, "htmlType": "boolSelect", "description": "按 sks:langdata 设置各语言值，需要时启用" },
+      { "name": "_langcode", "type": "string", "default": "", "htmlType": "select", "htmlTypeOptions": [ { "dictValue": "ZH", "dictLabel": "中文（ZH）" }, { "dictValue": "EN", "dictLabel": "英文（EN）" } ], "description": "会话语言代码，脚本会转大写" }
+    ]
+  },
   "importMaxObjectV1": {
     "command": "import-object",
     "title": "对象配置导入（旧版接口）",

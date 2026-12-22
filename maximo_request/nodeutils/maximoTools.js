@@ -982,6 +982,100 @@ export async function importMaxDomain({fileName, logname, urlParams = {}}) {
 
 
 /**
+ * 导入Maximo域（新模式 SKS_MIGRATEAPI_DOMAIN）
+ * 默认参数: _action=import&_langcode=<环境值>；其它参数（如 _allLangcode）通过 urlParams 传入
+ * 请求体支持 {domainList:[...]}、裸数组或单个域对象（自动包装）。
+ * ALNDOMAIN 行的多语言描述放在 sks:langdata.DESCRIPTION。
+ * @param {Object} options - 配置选项
+ * @param {string} options.fileName - 域配置文件（JSON）
+ * @param {string} options.logname - 日志打印名称
+ * @param {Object} [options.urlParams={}] - 覆盖/追加接口 URL 参数，优先级最高
+ * @returns {Promise<Object|string|null>} 接口响应对象；请求失败返回 null
+ */
+export async function importMaxDomainV2({fileName, logname, urlParams = {}}) {
+    if(!logname||logname===""||logname===null){
+        logname = fileName
+    }
+    try {
+        const fileContent = readFileContent(fileName);
+        if (!fileContent) {
+            logger.error(`[${logname}]文件读取失败: ${fileName}`);
+            return null;
+        }
+
+        logger.info(`[${logname}]成功读取文件: ${fileName}`);
+        logger.info(`[${logname}]文件大小: ${fileContent.length} 字节`);
+
+        const body = parseRequestBody(fileName, fileContent, logname);
+        if (!body.ok) {
+            return null;
+        }
+
+        // 裸数组或单个域对象统一包装为 {domainList:[...]}
+        let data = body.data;
+        if (Array.isArray(data)) {
+            data = { domainList: data };
+        } else if (data && typeof data === 'object' && !Array.isArray(data.domainList)) {
+            data = { domainList: [data] };
+        }
+
+        const params = {
+            _action: 'import',
+            _langcode: String(getConfig().langcode || 'zh').toUpperCase()
+        };
+
+        // urlParams 最后合并，允许覆盖/追加以上默认参数
+        Object.assign(params, urlParams);
+
+        logger.info(`[${logname}]开始发送请求...`);
+        const response = await request({
+            url: '/api/script/SKS_MIGRATEAPI_DOMAIN',
+            method: 'post',
+            params,
+            data
+        });
+
+        let result = response;
+        if (typeof response === 'string') {
+            const text = response.replace(/^\uFEFF/, '').trim();
+            try {
+                result = JSON.parse(text);
+            } catch (e) {
+                logger.warn(`[${logname}]响应不是合法 JSON，按原始字符串返回`);
+                return response;
+            }
+        }
+
+        if (result && typeof result === 'object') {
+            if (result.status === 'error') {
+                logger.error(`[${logname}]导入失败: ${result.message || '未知错误'}`);
+            } else {
+                logger.warn(`[${logname}]${result.message || '导入完成'}`);
+                const failSum = Number(result.data && result.data['sks:failSumTotal']) || 0;
+                if (failSum > 0) {
+                    const failedRows = (result.data.results || [])
+                        .filter(row => row && row._status === 'failed')
+                        .map(row => `${row['sks:ref'] || ''} ${row._message || ''}`);
+                    logger.warn(`[${logname}]失败行数: ${failSum}，明细: ${failedRows.join('、')}`);
+                }
+            }
+        }
+        return result;
+    } catch (error) {
+        logger.error(`[${logname}]请求出错:`, error.message)
+        if (error.response) {
+            logger.error(`[${logname}]服务器返回错误:`, error.response.data)
+        } else if (error.request) {
+            logger.error(`[${logname}]请求已发出但无响应`)
+        } else {
+            logger.error(`[${logname}]错误详情:`, error)
+        }
+        return null
+    }
+}
+
+
+/**
  * 导入Maximo对象结构(Integration Object / 发布通道)
  * 走 SKS.AUTOSCRIPT.OBJECTS (_type=integrationobjects&_action=import), body 为 {integrationobjects:[...]}
  * @param {Object} options - 配置选项

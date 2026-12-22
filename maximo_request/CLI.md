@@ -18,7 +18,8 @@
 | `sks-maximo import-appinfo-v1 <fileName>` | 导入应用信息配置（旧版接口） |
 | `sks-maximo import-presentation <fileName>` | 导入应用XML配置 |
 | `sks-maximo import-script <fileName>` | 导入自动化脚本 |
-| `sks-maximo import-domain <fileName>` | 导入域配置 |
+| `sks-maximo import-domain <fileName>` | 导入域配置（旧接口 `SKS.AUTOSCRIPT.OBJECTS`） |
+| `sks-maximo import-domain-v2 <fileName>` | 导入域配置（新模式 `SKS_MIGRATEAPI_DOMAIN`） |
 | `sks-maximo import-maxintobject <fileName>` | 导入对象结构(Integration Object)配置 |
 | `sks-maximo import-autokey <fileName>` | 导入自动编码(AutoKey)配置 |
 | `sks-maximo import-params [命令/方法名]` | 查看导入接口的 URL 参数与说明 |
@@ -135,7 +136,7 @@ sks-maximo import-script <fileName> [-e env] [-l logname]
 sks-maximo import-domain <fileName> [-e env] [-l logname]
 ```
 
-**说明：** 导入 Maximo 域配置，走 `SKS.AUTOSCRIPT.OBJECTS`（`_type=domains&_action=import`）。文件内容支持域数组 / `{domains:[...]}` / 单域对象三种格式。
+**说明：** 导入 Maximo 域配置，走 `SKS.AUTOSCRIPT.OBJECTS`（`_type=domains&_action=import`）。文件内容支持域数组 / `{domains:[...]}` / 单域对象三种格式。新环境建议改用 [3.13 导入域配置（新模式）](#313-导入域配置新模式)，支持 `sks:langdata` 多语言。
 
 | 参数 | 说明 | 必填 |
 |------|------|------|
@@ -312,6 +313,30 @@ sks-maximo import-condition <fileName> [-e env] [-l logname] [--dm-deploy-set] [
 | `--dm-deploy-set` | 迁移模式（`setDMDeploySet(true)`） | 否 |
 | `--error-assert` | 任一行失败即中止（`_errorAssert`） | 否 |
 | `--params` | URL 参数覆盖（JSON），优先级最高 | 否 |
+
+---
+
+### 3.13 导入域配置（新模式）
+
+```bash
+sks-maximo import-domain-v2 <fileName> [-e env] [-l logname] [--params '{"_allLangcode":true}']
+```
+
+**说明：** 走新模式 `SKS_MIGRATEAPI_DOMAIN`，默认参数只有 `_action=import&_langcode=<环境值>`，其它参数（如 `_allLangcode`）通过 `--params` 传入。请求体支持 `{domainList:[...]}`、裸数组或单个域对象（自动包装）；域描述与 ALN 值描述的多语言放在 `sks:langdata.DESCRIPTION`。
+
+| 参数 | 说明 | 必填 |
+|------|------|------|
+| `<fileName>` | 域 JSON 文件路径 | 是 |
+| `-e` / `--env` | 指定环境（默认 local） | 否 |
+| `-l` / `--logname` | 日志打印名称 | 否 |
+| `--params` | URL 参数覆盖/追加（JSON），优先级最高 | 否 |
+
+示例：
+
+```bash
+sks-maximo import-domain-v2 domains.json -e loc
+sks-maximo import-domain-v2 domains.json -e loc --params '{"_allLangcode":true}'
+```
 
 ---
 

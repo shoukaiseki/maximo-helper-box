@@ -107,6 +107,7 @@ URL 参数合并优先级（从低到高）：代码默认 → `_langcode` → �
 | `import-presentation` | `importMaxPresentation` | `SKS.AUTOSCRIPT.SCREENS`（XML） |
 | `import-script` | `importMaxScript` | `MXAPIAUTOSCRIPT` / `MXSCRIPT` |
 | `import-domain` | `importMaxDomain` | `SKS.AUTOSCRIPT.OBJECTS`（`_type=domains`） |
+| `import-domain-v2` | `importMaxDomainV2` | `SKS_MIGRATEAPI_DOMAIN`（`{domainList}` / 裸数组 / 单域对象；默认仅 `_action`/`_langcode`，其它参数走 `urlParams`） |
 | `import-maxintobject` | `importMaxIntObject` | `SKS.AUTOSCRIPT.OBJECTS`（`_type=integrationobjects`） |
 | `import-autokey` | `importMaxAutoKey` | `SKS_DEPLOY_AUTOKEY` |
 | `call` | `callMaxScript` | 任意 `/api/script/<scriptName>` |

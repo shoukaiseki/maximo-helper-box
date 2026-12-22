@@ -114,8 +114,13 @@
             </el-form-item>
           </el-form>
 
-          <el-table :data="plan.tasks" border style="width: 100%">
-            <el-table-column type="index" width="50" label="#" />
+          <el-table :data="plan.tasks" border style="width: 100%" row-key="id" ref="taskTable">
+            <el-table-column width="50" label="#" align="center">
+              <template #default="{ $index }">
+                <span style="cursor: grab; color: #909399" title="拖拽排序">⠿</span>
+                <div style="font-size: 12px; color: #909399">{{ $index + 1 }}</div>
+              </template>
+            </el-table-column>
             <el-table-column prop="importType" label="导入类型" width="160">
               <template #default="{ row }">
                 <div class="type-cell">
@@ -137,10 +142,14 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column prop="path" label="目录路径" min-width="280">
+            <el-table-column prop="path" label="路径" min-width="300">
               <template #default="{ row }">
                 <div style="display: flex; gap: 4px; align-items: center">
-                  <el-input v-model="row.path" size="small" placeholder="输入目录路径" style="flex: 1" />
+                  <el-select v-model="row.sourceMode" size="small" style="width: 90px" @change="onSourceModeChange(row)">
+                    <el-option label="目录" value="dir" />
+                    <el-option label="文件" value="file" />
+                  </el-select>
+                  <el-input v-model="row.path" size="small" :placeholder="row.sourceMode === 'file' ? '输入文件路径' : '输入目录路径'" style="flex: 1" />
                   <el-button size="small" @click="browseDir(row)">选择</el-button>
                 </div>
               </template>
@@ -163,15 +172,25 @@
                 </div>
               </template>
             </el-table-column>
-            <el-table-column prop="enabled" label="启用" width="70">
+            <el-table-column prop="enabled" label="启用" width="70" align="center">
+              <template #header>
+                <el-checkbox
+                  :model-value="allEnabled"
+                  :indeterminate="someEnabled"
+                  size="small"
+                  @change="toggleAllEnabled"
+                >启用</el-checkbox>
+              </template>
               <template #default="{ row }">
                 <el-checkbox v-model="row.enabled" />
               </template>
             </el-table-column>
-            <el-table-column label="操作" width="150">
+            <el-table-column label="操作" width="220" align="center">
               <template #default="{ $index }">
-                <el-button size="small" @click="moveTask($index, -1)" :disabled="$index === 0">上移</el-button>
-                <el-button size="small" @click="moveTask($index, 1)" :disabled="$index === plan.tasks.length - 1">下移</el-button>
+                <el-button size="small" @click="moveToTop($index)" :disabled="$index === 0" title="移到最前">置顶</el-button>
+                <el-button size="small" @click="moveTask($index, -1)" :disabled="$index === 0">↑</el-button>
+                <el-button size="small" @click="moveTask($index, 1)" :disabled="$index === plan.tasks.length - 1">↓</el-button>
+                <el-button size="small" type="primary" plain @click="duplicateTask($index)">复制</el-button>
                 <el-button size="small" type="danger" @click="removeTask($index)">删除</el-button>
               </template>
             </el-table-column>
@@ -439,6 +458,7 @@
 
 <script>
 import axios from 'axios';
+import Sortable from 'sortablejs';
 
 export default {
   name: 'App',
@@ -501,6 +521,15 @@ export default {
   computed: {
     hasPlan() {
       return !!(this.plan && this.plan.name);
+    },
+    allEnabled() {
+      if (!this.plan.tasks || this.plan.tasks.length === 0) return false;
+      return this.plan.tasks.every(t => t.enabled);
+    },
+    someEnabled() {
+      if (!this.plan.tasks || this.plan.tasks.length === 0) return false;
+      const count = this.plan.tasks.filter(t => t.enabled).length;
+      return count > 0 && count < this.plan.tasks.length;
     },
     totalProgress() {
       if (this.enabledTasks === 0) return 0;
@@ -790,6 +819,7 @@ export default {
           this.currentPlanId = this.plan.id || id;
           this.loadedPlanId = this.plan.id || id;
           // 计划与环境强关联：plan.env 仅为保存时的参考值，不覆盖当前环境
+          this.initSortable();
         }
       } catch (error) {
         this.$message.error('加载计划失败: ' + error.message);
@@ -884,6 +914,7 @@ export default {
         id: Date.now(),
         importType: 'object',
         sourceType: 'directory',
+        sourceMode: 'dir',
         path: '',
         extFilter: '.json',
         recursive: true,
@@ -892,25 +923,72 @@ export default {
         urlParams: this.defaultParamsFor('object'),
         enabled: true
       });
+      this.initSortable();
     },
     removeTask(index) {
       this.plan.tasks.splice(index, 1);
+      this.initSortable();
+    },
+    duplicateTask(index) {
+      const src = this.plan.tasks[index];
+      if (!src) return;
+      const copy = JSON.parse(JSON.stringify(src));
+      copy.id = Date.now();
+      // URL 参数元数据如果有，也一起复制
+      if (src.urlParamMeta) copy.urlParamMeta = JSON.parse(JSON.stringify(src.urlParamMeta));
+      this.plan.tasks.splice(index + 1, 0, copy);
+      this.initSortable();
+      this.$message.success('已复制一行任务');
+    },
+    toggleAllEnabled(checked) {
+      if (!this.plan.tasks) return;
+      this.plan.tasks.forEach(t => { t.enabled = checked; });
     },
     moveTask(index, direction) {
       const newIndex = index + direction;
       if (newIndex < 0 || newIndex >= this.plan.tasks.length) return;
       const temp = this.plan.tasks[index];
-      this.plan.tasks[index] = this.plan.tasks[newIndex];
-      this.plan.tasks[newIndex] = temp;
+      this.plan.tasks.splice(index, 1);
+      this.plan.tasks.splice(newIndex, 0, temp);
+    },
+    moveToTop(index) {
+      if (index <= 0) return;
+      const [item] = this.plan.tasks.splice(index, 1);
+      this.plan.tasks.unshift(item);
+    },
+    initSortable() {
+      this.$nextTick(() => {
+        const el = this.$refs.taskTable?.$el?.querySelector('.el-table__body-wrapper tbody');
+        if (!el || el._sortable) return;
+        el._sortable = Sortable.create(el, {
+          handle: 'span[title="拖拽排序"]',
+          animation: 150,
+          ghostClass: 'sortable-ghost',
+          onEnd: ({ oldIndex, newIndex }) => {
+            if (oldIndex == null || newIndex == null || oldIndex === newIndex) return;
+            const item = this.plan.tasks.splice(oldIndex, 1)[0];
+            this.plan.tasks.splice(newIndex, 0, item);
+          }
+        });
+      });
+    },
+    onSourceModeChange(row) {
+      // 切换模式时清空已填路径, 避免目录/文件混用
+      row.path = '';
+      // 选单个文件时递归和扩展名无意义, 禁用
+      if (row.sourceMode === 'file') {
+        row.recursive = false;
+      }
     },
     async browseDir(row) {
+      const mode = row.sourceMode === 'file' ? 'file' : 'dir';
       try {
-        const res = await axios.post('/api/browse/dir');
+        const res = await axios.post('/api/browse/dir', { mode });
         if (res.data.success && res.data.path) {
           row.path = res.data.path;
         }
       } catch (e) {
-        this.$message.error('选择目录失败: ' + (e.response?.data?.message || e.message));
+        this.$message.error(mode === 'file' ? '选择文件失败' : '选择目录失败') + ': ' + (e.response?.data?.message || e.message);
       }
     },
     async startRun() {
@@ -1145,6 +1223,11 @@ export default {
 </script>
 
 <style scoped>
+.sortable-ghost {
+  opacity: 0.4;
+  background: #c8ebfb;
+}
+
 .layout {
   height: 100vh;
 }
