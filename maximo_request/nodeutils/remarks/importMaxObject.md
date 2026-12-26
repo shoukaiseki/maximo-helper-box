@@ -37,6 +37,10 @@
 | `_action` | string | `import` | 接口功能分发，目前只实现 `import` |
 | `_langcode` | string | 环境 langcode | 会话语言代码，脚本会转大写，如 `ZH`、`EN` |
 | `dmDeploySet` | boolean | `false` | 迁移模式：MboSet 调 `setDMDeploySet(true)`，且无条件显式设置 `MAXTYPE`/`LENGTH`/`SCALE`（值为 0 也设置） |
+| `_allLangcode` | boolean | `true` | 导入多语言数据（对象 `DESCRIPTION`、属性 `TITLE`/`REMARKS` 等 `sks:langdata`）；`false` 时只导入结构 |
+| `_enableDelete` | boolean | `false` | 启用删除字段：JSON 中 `delete:true` 的属性实际删除；默认只跳过并计数，`delete:true` 的行不写入多语言 |
+| `_syncUniqueColumn` | boolean | `true` | 同步主键列：以 JSON `unqiueColumn` 为准，新增对象直接使用自定义主键，已有对象把旧主键列就地改名 |
+| `_syncAttributes` | boolean | `false` | 按 JSON 对齐属性：删除 JSON `attributes` 中不存在的属性；实际删除仍需 `_enableDelete=true` |
 | `ignoreAttributes` | boolean | `false` | 跳过 `MAXATTRIBUTECFG` 属性处理 |
 | `ignoreRelationships` | boolean | `false` | 跳过 `MAXRELATIONSHIP` 关系处理 |
 | `_debug` | boolean | `false` | 返回 `debugMsg` 调试信息 |
@@ -102,5 +106,5 @@
 ## 备注
 
 - 旧版接口见 `import-object`（`importMaxObjectV1`，`SKS.AUTOSCRIPT.LIBRARY`）。
-- 脚本不执行任何删除：对象级 `_delete: true` 记为 `skipped`，属性/索引/关系行内 `_delete: true` 跳过该行并计数。
+- 默认不执行删除（安全策略）：属性/索引/关系行内 `_delete: true` 跳过并计数；仅当 `_enableDelete=true` 时属性 `delete:true` 才实际删除。
 - 跨数据库类型迁移时开启 `dmDeploySet`，会先显式设置类型信息再处理 `sameAsObject` / `sameAsAttribute`。

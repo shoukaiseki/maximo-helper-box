@@ -76,7 +76,7 @@
             />
             <el-select v-model="currentEnv" placeholder="选择环境" style="width: 260px" :disabled="!envSwitchAllowed">
               <el-option
-                v-for="env in envs"
+                v-for="env in visibleEnvs"
                 :key="env.key"
                 :label="`${env.key} (${env.baseUrl})`"
                 :value="env.key"
@@ -449,6 +449,12 @@
             <el-table-column prop="baseUrl" label="baseUrl" show-overflow-tooltip />
             <el-table-column prop="langcode" label="语言" width="100" />
             <el-table-column prop="authType" label="认证方式" width="120" />
+            <el-table-column label="下拉框可见" width="110" align="center">
+              <template #default="{ row }">
+                <el-tag v-if="row.hidden" type="info" size="small">已隐藏</el-tag>
+                <el-tag v-else type="success" size="small">显示</el-tag>
+              </template>
+            </el-table-column>
           </el-table>
         </el-card>
       </el-main>
@@ -521,6 +527,10 @@ export default {
   computed: {
     hasPlan() {
       return !!(this.plan && this.plan.name);
+    },
+    visibleEnvs() {
+      // 配置中 hidden:true 的环境不显示在下拉框，但当前环境始终保留，避免选中项丢失
+      return this.envs.filter(e => !e.hidden || e.key === this.currentEnv);
     },
     allEnabled() {
       if (!this.plan.tasks || this.plan.tasks.length === 0) return false;

@@ -17,7 +17,9 @@ envsRouter.get('/', (req, res) => {
       key,
       baseUrl: envConfig.baseUrl,
       langcode: envConfig.langcode || rawConfig.langcode || 'zh',
-      authType: envConfig.authType || 'apiKey'
+      authType: envConfig.authType || 'apiKey',
+      // hidden: true 的环境不在切换下拉框中显示
+      hidden: envConfig.hidden === true
     }));
     
     // 当前环境优先取启动时加载的环境
